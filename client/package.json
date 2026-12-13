@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "build:offline": "vite build --config vite.offline.config.ts && node scripts/inline-offline.mjs",
+    "build:file": "vite build --config vite.file.config.ts && node scripts/inline-file.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit"
   },

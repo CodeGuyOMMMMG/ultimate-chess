@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../stores/app';
 import { useSettings } from '../stores/settings';
+import { useDialog } from '../stores/dialog';
 import { sound } from '../lib/sound';
 
 const NAV = [
@@ -59,13 +60,26 @@ export function XpPill({ level, progress }: { level: number; progress: number })
 }
 
 export function Navbar() {
-  const { user, online } = useApp();
+  const { user, online, activeGameId } = useApp();
   const { settings } = useSettings();
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
 
   const level = user ? Math.max(1, Math.floor((user.xp || 0) / 400) + 1) : 1;
+
+  // Warn before navigating away from an unfinished game.
+  const guardedGo = async (to: string) => {
+    if (activeGameId && location.pathname.startsWith('/game/')) {
+      const ok = await useDialog.getState().ask(
+        'You are in the middle of a game. Leave it? You can resume it from the Resume game button.',
+        { confirmLabel: 'Leave game', cancelLabel: 'Keep playing' }
+      );
+      if (!ok) return;
+    }
+    sound.play('click');
+    navigate(to);
+  };
 
   return (
     <>
@@ -90,7 +104,14 @@ export function Navbar() {
                   key={item.to}
                   to={item.to}
                   className="btn btn-ghost btn-sm"
-                  onClick={() => sound.play('click')}
+                  onClick={(e) => {
+                    if (activeGameId && location.pathname.startsWith('/game/')) {
+                      e.preventDefault();
+                      void guardedGo(item.to);
+                    } else {
+                      sound.play('click');
+                    }
+                  }}
                   style={{
                     color: active ? 'var(--text)' : 'var(--muted)',
                     background: active ? 'rgba(139,92,246,0.12)' : 'transparent',
@@ -105,6 +126,11 @@ export function Navbar() {
           </nav>
 
           <div className="row" style={{ gap: 10 }}>
+            {activeGameId && (
+              <button className="btn btn-sm btn-gold" onClick={() => { sound.play('click'); navigate(`/game/${activeGameId}`); }} title="Return to your game in progress">
+                <Swords size={13} /> Resume game
+              </button>
+            )}
             <div className="row tiny" style={{ gap: 6, color: online ? '#34d399' : '#fbbf24' }} title={online ? 'Connected to server' : 'Offline - local features only'}>
               <span style={{ width: 7, height: 7, borderRadius: '50%', background: online ? '#34d399' : '#fbbf24', boxShadow: online ? '0 0 8px #34d399' : '0 0 8px #fbbf24' }} />
               <span id="conn-label" style={{ display: 'inline-block' }}>{online ? 'Online' : 'Offline'}</span>

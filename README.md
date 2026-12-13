@@ -97,6 +97,14 @@ Host the app somewhere reachable (see Deployment below) and share the invite lin
 (`https://your-domain/online?room=ABC123`). Both players connect to the same backend, so
 no shared file or Wi-Fi network is required.
 
+### Open a file and play online (no link needed)
+
+`npm run build:file` creates `client/dist-file/` - a client you can open straight from the
+filesystem, like a desktop game. Double-click `dist-file/index.html`: the app asks for the
+server address **once** (e.g. your Render URL or `http://192.168.1.20:3011`), remembers it on
+that device, and from then on opens directly into the full online game (accounts, room
+codes, matchmaking, bots). Works on Chromebooks and anywhere Chrome runs.
+
 ## Offline edition (single HTML file)
 
 `UltimateChess-Offline.html` is a self-contained version (built with `npm run build:offline`)

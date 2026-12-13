@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Check, Eraser, Eye, EyeOff, Pencil, Sparkles, Trash2, Undo2 } from 'lucide-react';
 import { useCustomPieces, pieceKey, hasAnyDrawing, type Stroke } from '../stores/customPieces';
-import { PieceSvg, PIECE_SETS } from './PieceSvg';
+import { PieceSvg, PIECE_SETS, BASE_PATHS } from './PieceSvg';
 import { useSettings } from '../stores/settings';
 import { useApp } from '../stores/app';
 import { api } from '../lib/api';
@@ -158,7 +158,7 @@ export function PieceEditor() {
           <rect x="0" y="0" width="24" height="26" fill="url(#editor-grid)" />
           {showRef && (
             <path
-              d={{ k: 'M12 2.2c-1 0-1.9.7-2.2 1.7H8V6h1.8v2.2C7.4 9.4 6 11.5 6 14c0 2.5 1.4 4.6 3.6 5.9L7 22h10l-2.6-2.1C16.6 18.6 18 16.5 18 14c0-2.5-1.4-4.6-3.8-5.8V6H16V3.9h-1.8c-.3-1-1.2-1.7-2.2-1.7z', q: 'M12 2.5c-3.6 0-6.5 3-6.5 6.6 0 2.4 1.2 4.4 3.1 5.6L6.5 22h11l-2.1-7.3c1.9-1.2 3.1-3.2 3.1-5.6 0-3.6-2.9-6.6-6.5-6.6z', r: 'M6 3h3v3h2V3h2v3h2V3h3v5l-2 2v7l2 3v2H6v-2l2-3v-7L6 8V3z', b: 'M12 2.5c-2.5 1.8-5 4.6-5 7.5 0 2 .9 3.5 2.4 4.6L7.6 22h8.8l-1.8-7.4c1.5-1.1 2.4-2.6 2.4-4.6 0-2.9-2.5-5.7-5-7.5z', n: 'M8 22h8l-1-4-2-2V9l2 2h2l-4-6V3l-2 2-3 4v3l2-1v6l-2 2-1 3z', p: 'M12 3.6c-2.6 0-4.6 2.1-4.6 4.7 0 1.9 1.1 3.6 2.8 4.3-.5 2.3-1.6 4.5-3.2 6.4v1h10v-1c-1.6-1.9-2.7-4.1-3.2-6.4 1.7-.7 2.8-2.4 2.8-4.3 0-2.6-2-4.7-4.6-4.7z' }[type]}
+              d={BASE_PATHS[type] || BASE_PATHS.p}
               fill={refStyle.fill}
               stroke={refStyle.stroke}
               strokeWidth={0.5}

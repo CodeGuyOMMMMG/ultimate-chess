@@ -1,7 +1,22 @@
 import { io, Socket } from 'socket.io-client';
 import type { User } from '../types';
 
-export const SERVER_URL = (import.meta.env.VITE_SERVER_URL as string | undefined) || '';
+function resolveServerUrl(): string {
+  const cfg = (globalThis as { __UC_CONFIG__?: { serverUrl?: string } }).__UC_CONFIG__?.serverUrl;
+  if (cfg) return String(cfg).replace(/\/$/, '');
+  try {
+    const stored = localStorage.getItem('uc_server_override');
+    if (stored) return stored.replace(/\/$/, '');
+  } catch {
+    // storage unavailable
+  }
+  return (import.meta.env.VITE_SERVER_URL as string | undefined)?.replace(/\/$/, '') || '';
+}
+
+export const SERVER_URL = resolveServerUrl();
+
+// True when the page was opened from disk and has no server configured yet.
+export const NEEDS_SERVER = !SERVER_URL && typeof location !== 'undefined' && !/^https?:$/.test(location.protocol);
 
 let cachedUser: User | null = null;
 try {
@@ -75,15 +90,21 @@ export function getSocket(): Socket {
   return socket;
 }
 
-export function connectSocket(userId: string): Promise<void> {
+export interface ConnectResult {
+  ok: boolean;
+  user?: { id: string; username: string };
+  match?: { id: string; [key: string]: unknown } | null;
+}
+
+export function connectSocket(userId: string): Promise<ConnectResult> {
   const s = getSocket();
   return new Promise((resolve) => {
     const onConnect = () => {
       s.off('connect', onConnect);
-      s.emit('auth', { userId }, () => resolve());
+      s.emit('auth', { userId }, (res: ConnectResult) => resolve(res || { ok: true }));
     };
     if (s.connected) {
-      s.emit('auth', { userId }, () => resolve());
+      s.emit('auth', { userId }, (res: ConnectResult) => resolve(res || { ok: true }));
     } else {
       s.on('connect', onConnect);
       s.connect();

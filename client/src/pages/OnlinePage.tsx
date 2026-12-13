@@ -34,7 +34,7 @@ interface LobbyData {
 type Tab = 'quick' | 'create' | 'join';
 
 export function OnlinePage() {
-  const { user, online, showToast } = useApp();
+  const { user, online, showToast, activeGameId, setActiveGame } = useApp();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [tab, setTab] = useState<Tab>(params.get('create') ? 'create' : params.get('join') || params.get('room') ? 'join' : params.get('match') ? 'quick' : 'quick');
@@ -183,6 +183,31 @@ export function OnlinePage() {
             </button>
           ))}
         </div>
+
+        {activeGameId && (
+          <div className="card card-pad" style={{ marginBottom: 16, borderColor: 'rgba(251,191,36,0.4)', background: 'linear-gradient(135deg, rgba(251,191,36,0.1), rgba(17,22,35,0.8))' }}>
+            <div className="row-between wrap" style={{ gap: 10 }}>
+              <div className="row" style={{ gap: 8 }}>
+                <Swords size={16} className="gold" />
+                <span style={{ fontWeight: 600, fontSize: 14 }}>You still have a game in progress</span>
+              </div>
+              <div className="row" style={{ gap: 6 }}>
+                <button className="btn btn-sm btn-gold" onClick={() => navigate(`/game/${activeGameId}`)}>Resume game</button>
+                <button
+                  className="btn btn-sm btn-danger"
+                  onClick={() => {
+                    socket.timeout(8000).emit('game:resign', { matchId: activeGameId }, () => {
+                      setActiveGame(null);
+                      showToast('Resigned the previous game', 'info');
+                    });
+                  }}
+                >
+                  Resign and leave
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 360px', gap: 20, alignItems: 'start' }} id="online-layout">
           <div>

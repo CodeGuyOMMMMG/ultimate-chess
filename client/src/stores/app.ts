@@ -14,6 +14,8 @@ interface AppState {
   } | null;
   challenges: { daily: Challenge[]; weekly: Challenge[] } | null;
   online: boolean;
+  activeGameId: string | null;
+  setActiveGame: (id: string | null) => void;
   toast: { text: string; kind?: 'info' | 'success' | 'error' | 'reward' } | null;
   booted: boolean;
   setUser: (user: User | null) => void;
@@ -35,6 +37,8 @@ export const useApp = create<AppState>((set, get) => ({
   catalog: null,
   challenges: null,
   online: false,
+  activeGameId: null,
+  setActiveGame: (id) => set({ activeGameId: id }),
   toast: null,
   booted: false,
   setUser: (user) => {

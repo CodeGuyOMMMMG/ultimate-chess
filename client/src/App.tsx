@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Navbar } from './components/Navbar';
-import { AudioSync, Toast } from './components/Common';
+import { AudioSync, ConfirmDialog, Toast } from './components/Common';
 import { HomePage } from './pages/HomePage';
 import { PlayPage } from './pages/PlayPage';
 import { OnlinePage } from './pages/OnlinePage';
@@ -19,7 +19,8 @@ import { AnalysisPage } from './pages/AnalysisPage';
 import { WelcomePage } from './pages/WelcomePage';
 import { CustomPage } from './pages/CustomPage';
 import { useApp } from './stores/app';
-import { connectSocket, getSocket } from './lib/api';
+import { connectSocket, getSocket, NEEDS_SERVER } from './lib/api';
+import { ServerGate } from './components/ServerGate';
 
 function PageTransition({ children }: { children: React.ReactNode }) {
   return (
@@ -36,16 +37,21 @@ function PageTransition({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   const location = useLocation();
-  const { user, setOnline, boot } = useApp();
+  const { user, setOnline, boot, setActiveGame } = useApp();
 
-  useEffect(() => { void boot(); }, []);
+  useEffect(() => {
+    if (NEEDS_SERVER) return;
+    void boot();
+  }, []);
 
   useEffect(() => {
     if (!user) {
       setOnline(false);
       return;
     }
-    connectSocket(user.id);
+    connectSocket(user.id).then((res) => {
+      if (res?.match?.id) setActiveGame(String(res.match.id));
+    });
     const socket = getSocket();
     const onConnect = () => {
       setOnline(true);
@@ -53,14 +59,24 @@ export default function App() {
       socket.emit('auth', { userId: user.id }, () => {});
     };
     const onDisconnect = () => setOnline(false);
+    const onEnded = (payload: { game?: { id: string } }) => {
+      const current = useApp.getState().activeGameId;
+      if (!payload?.game?.id || payload.game.id === current) setActiveGame(null);
+    };
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
+    socket.on('game:ended', onEnded);
     setOnline(socket.connected);
     return () => {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
+      socket.off('game:ended', onEnded);
     };
   }, [user?.id]);
+
+  if (NEEDS_SERVER) {
+    return <ServerGate onConnected={() => window.location.reload()} />;
+  }
 
   return (
     <div className="app-shell">
@@ -88,6 +104,7 @@ export default function App() {
         </Routes>
       </AnimatePresence>
       <Toast />
+      <ConfirmDialog />
       <footer style={{ borderTop: '1px solid var(--border)', padding: '18px 0', marginTop: 'auto' }}>
         <div className="row-between wrap" style={{ width: 'min(1280px, 100% - 40px)', margin: '0 auto', gap: 10 }}>
           <span className="tiny faint">Ultimate Chess · built with chess.js, Stockfish and Socket.IO</span>

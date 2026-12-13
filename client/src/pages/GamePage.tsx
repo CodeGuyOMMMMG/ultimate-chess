@@ -9,6 +9,7 @@ import {
 import { useGameSocket, useTickingClocks } from '../hooks/useGame';
 import { useApp } from '../stores/app';
 import { useSettings } from '../stores/settings';
+import { useDialog } from '../stores/dialog';
 import { ChessBoard, findKingSquare } from '../components/ChessBoard';
 import { BOARD_THEMES } from '../components/PieceSvg';
 import { formatClock, formatTimeControl, resultLabel, reasonLabel } from '../lib/chess';
@@ -92,6 +93,30 @@ export function GamePage() {
   }, [state, viewPly]);
 
   const reviewing = viewPly != null;
+
+  const gameActive = !!state && !!state.startedAt && !state.result;
+
+  // Warn before closing/refreshing the tab in the middle of a game.
+  useEffect(() => {
+    if (!gameActive) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [gameActive]);
+
+  const confirmAndGoBack = async () => {
+    if (gameActive) {
+      const ok = await useDialog.getState().ask(
+        'Leave this game? It stays on the server and you can come back with the Resume game button.',
+        { confirmLabel: 'Leave game', cancelLabel: 'Keep playing' }
+      );
+      if (!ok) return;
+    }
+    navigate(-1);
+  };
 
   const interactive = !reviewing && !!state && !state.result && !!myColor && state.turn === myColor && !!state.startedAt;
 
@@ -192,7 +217,7 @@ export function GamePage() {
         <div style={{ minWidth: 0 }}>
           <div className="row-between" style={{ marginBottom: 10, gap: 8, flexWrap: 'wrap' }}>
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-              <button className="btn btn-ghost btn-sm" onClick={() => navigate(-1)}><ChevronLeft size={15} /> Back</button>
+              <button className="btn btn-ghost btn-sm" onClick={confirmAndGoBack}><ChevronLeft size={15} /> Back</button>
               <span className="chip chip-violet">{VARIANT_NAMES[state.variant] || state.variant}</span>
               <span className="chip">{formatTimeControl(state.timeControl)}</span>
               {state.rated ? <span className="chip chip-gold">Rated</span> : <span className="chip">Casual</span>}
