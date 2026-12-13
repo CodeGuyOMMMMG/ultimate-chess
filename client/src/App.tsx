@@ -18,6 +18,7 @@ import { HistoryPage } from './pages/HistoryPage';
 import { AnalysisPage } from './pages/AnalysisPage';
 import { WelcomePage } from './pages/WelcomePage';
 import { CustomPage } from './pages/CustomPage';
+import { AdminPage } from './pages/AdminPage';
 import { useApp } from './stores/app';
 import { connectSocket, getSocket, NEEDS_SERVER } from './lib/api';
 import { ServerGate } from './components/ServerGate';
@@ -90,6 +91,7 @@ export default function App() {
           <Route path="/bots" element={<PageTransition><BotsPage /></PageTransition>} />
           <Route path="/chaos" element={<PageTransition><ChaosPage /></PageTransition>} />
           <Route path="/custom" element={<PageTransition><CustomPage /></PageTransition>} />
+          <Route path="/admin" element={<PageTransition><AdminPage /></PageTransition>} />
           <Route path="/game/:id" element={<GamePage />} />
           <Route path="/customize" element={<PageTransition><CustomizePage /></PageTransition>} />
           <Route path="/shop" element={<PageTransition><ShopPage /></PageTransition>} />

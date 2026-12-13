@@ -3,7 +3,7 @@ import { GameManager, TIME_CONTROLS, validateCustomFen } from './game-manager.js
 import { playBotMove, botChatter } from './bot-engine.js';
 import { settleGame } from './game-service.js';
 import { getBot } from './bots.js';
-import { search } from './engine.js';
+import { search, engineBusy } from './engine.js';
 import { classifyMove } from './match.js';
 import { Chess } from 'chess.js';
 
@@ -38,6 +38,7 @@ async function analyzeLastMove(match, io) {
   if (match.variant === 'chaos') return;
   if (match.qualityBusy) return;
   if (match.timeControl.initial > 0 && match.timeControl.initial < 180) return; // keep bullet snappy
+  if (engineBusy()) return; // never delay a waiting player or bot
   const index = match.moveLog.length - 1;
   const entry = match.moveLog[index];
   if (!entry || entry.quality) return;
@@ -46,8 +47,9 @@ async function analyzeLastMove(match, io) {
   if (!beforeFen || !afterFen) return;
   match.qualityBusy = true;
   try {
-    const before = await search(beforeFen, { depth: 10, multipv: 1 });
-    const after = await search(afterFen, { depth: 10, multipv: 1 });
+    // A fixed time budget keeps this cheap on slow hosts (e.g. free Render).
+    const before = await search(beforeFen, { movetime: 400, multipv: 1 });
+    const after = await search(afterFen, { movetime: 300, multipv: 1 });
     if (!before || !after) return;
     const moverColor = entry.color;
     const opponentColor = moverColor === 'w' ? 'b' : 'w';
@@ -129,7 +131,6 @@ export function attachRealtime(io) {
     const move = await playBotMove(match, {
       onUpdate: () => {
         broadcastState(match);
-        void analyzeLastMove(match, io);
         if (match.result) manager.finish(match, match.resultReason);
       },
     });
@@ -159,8 +160,8 @@ export function attachRealtime(io) {
 
     socket.on('auth', (payload, cb) => {
       const user = payload?.userId ? getUserById(payload.userId) : null;
-      if (!user) {
-        cb?.({ ok: false, error: 'Unknown user' });
+      if (!user || user.banned) {
+        cb?.({ ok: false, error: user?.banned ? 'This account is banned' : 'Unknown user' });
         return;
       }
       socket.data.user = user;
@@ -289,12 +290,13 @@ export function attachRealtime(io) {
       if (!res.ok) return cb?.(res);
       cb?.({ ok: true, move: res.move, events: res.events });
       broadcastState(match);
-      void analyzeLastMove(match, io);
       if (match.result) {
         manager.finish(match, match.resultReason);
         return;
       }
+      // The bot moves first so it never waits behind background analysis.
       handleBotTurn(match);
+      void analyzeLastMove(match, io);
     });
 
     // ---------- Clocks ----------

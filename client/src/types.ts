@@ -167,6 +167,8 @@ export interface User {
   stats: PlayerStats;
   avatar?: string;
   isGuest?: boolean;
+  isAdmin?: boolean;
+  banned?: boolean;
   challengeProgress?: Record<string, { progress: number; claimed: boolean }>;
   customPiecesPaid?: string[];
 }

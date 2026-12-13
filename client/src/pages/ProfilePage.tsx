@@ -88,6 +88,7 @@ export function ProfilePage() {
               <div className="stretch" style={{ paddingBottom: 4 }}>
                 <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                   <h2 style={{ fontSize: 24 }}>{user.username}</h2>
+                  {user.isAdmin && <span className="chip chip-gold" style={{ fontWeight: 800 }}>ADMIN</span>}
                   {user.isGuest ? <span className="chip">Guest</span> : <span className="chip chip-green">Member</span>}
                 </div>
                 <div className="row tiny faint" style={{ gap: 10, marginTop: 4 }}>

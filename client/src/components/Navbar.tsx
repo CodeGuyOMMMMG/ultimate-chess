@@ -2,7 +2,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useState } from 'react';
 import {
-  Crown, Home, Swords, Bot, Palette, Trophy, User, Settings as SettingsIcon, Menu, X, Sparkles, Gamepad2,
+  Crown, Home, Swords, Bot, Palette, Trophy, User, Settings as SettingsIcon, Menu, X, Sparkles, Gamepad2, Shield,
 } from 'lucide-react';
 import { useApp } from '../stores/app';
 import { useSettings } from '../stores/settings';
@@ -142,7 +142,17 @@ export function Navbar() {
                 style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
                 title="Profile"
               >
+                {user.isAdmin && (
+                  <span className="chip chip-gold" style={{ padding: '2px 8px', fontSize: 10, fontWeight: 800 }}>
+                    <Crown size={10} /> ADMIN
+                  </span>
+                )}
                 <XpPill level={level} progress={(user.xp % 400) / 400} />
+              </button>
+            )}
+            {user?.isAdmin && (
+              <button className="btn btn-ghost btn-icon" onClick={() => navigate('/admin')} title="Admin panel" style={{ color: 'var(--gold)' }}>
+                <Shield size={17} />
               </button>
             )}
             <button className="btn btn-ghost btn-icon" onClick={() => navigate('/settings')} title="Settings" style={{ color: 'var(--muted)' }}>

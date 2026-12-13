@@ -8,7 +8,7 @@ import { Server } from 'socket.io';
 
 import {
   db, getUserById, getUserByName, saveUser, getUserGames, getGameById,
-  getRecentGames, getFinishedGamesSince, publicUser,
+  getRecentGames, getFinishedGamesSince, publicUser, hydrateUser,
 } from './db.js';
 import { registerUser, loginUser, createGuest } from './auth.js';
 import { COSMETICS, COSMETIC_MAP, DEFAULT_EQUIPPED } from './cosmetics.js';
@@ -42,9 +42,30 @@ function requireUser(req, res, next) {
   const userId = req.header('x-user-id');
   const user = userId ? getUserById(userId) : null;
   if (!user) return res.status(401).json({ error: 'Not signed in' });
+  if (user.banned) return res.status(403).json({ error: 'This account is banned' });
   req.user = user;
   next();
 }
+
+function requireAdmin(req, res, next) {
+  requireUser(req, res, () => {
+    if (!req.user.isAdmin) return res.status(403).json({ error: 'Admins only' });
+    next();
+  });
+}
+
+// The owner account is always an admin, even if the flag was lost.
+function ensureAdminAccounts() {
+  const row = db.prepare("SELECT id FROM users WHERE username = 'cgucks'").get();
+  if (!row) return;
+  const user = getUserById(row.id);
+  if (user && !user.isAdmin) {
+    user.isAdmin = true;
+    saveUser(user);
+    console.log('Promoted cgucks to admin');
+  }
+}
+ensureAdminAccounts();
 
 // ---------------- Auth ----------------
 app.post('/api/auth/guest', (req, res) => {
@@ -246,6 +267,68 @@ app.get('/api/leaderboards', (req, res) => {
   const sortKey = week || month ? 'periodWins' : 'rating';
   users.sort((a, b) => b[sortKey] - a[sortKey] || b.xp - a.xp);
   res.json({ players: users.slice(0, 100), period: week ? 'week' : month ? 'month' : 'all' });
+});
+
+// ---------------- Admin ----------------
+app.get('/api/admin/overview', requireAdmin, (req, res) => {
+  const users = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
+  const games = db.prepare('SELECT COUNT(*) AS n FROM games').get().n;
+  const liveMatches = manager.matches.size;
+  const online = io.sockets.sockets.size;
+  res.json({ users, games, liveMatches, online });
+});
+
+app.get('/api/admin/users', requireAdmin, (req, res) => {
+  const q = String(req.query.q || '').trim();
+  const rows = q
+    ? db.prepare('SELECT * FROM users WHERE username LIKE ? ORDER BY xp DESC LIMIT 50').all(`%${q}%`)
+    : db.prepare('SELECT * FROM users ORDER BY xp DESC LIMIT 50').all();
+  const users = rows.map((row) => {
+    const u = hydrateUser(row);
+    return {
+      id: u.id,
+      username: u.username,
+      xp: u.xp,
+      coins: u.coins,
+      isGuest: !!u.isGuest,
+      isAdmin: !!u.isAdmin,
+      banned: !!u.banned,
+      games: u.stats?.games || 0,
+      wins: u.stats?.wins || 0,
+      createdAt: u.createdAt,
+    };
+  });
+  res.json({ users });
+});
+
+app.post('/api/admin/grant', requireAdmin, (req, res) => {
+  const { userId, coins = 0, xp = 0 } = req.body || {};
+  const target = getUserById(userId);
+  if (!target) return res.status(404).json({ error: 'User not found' });
+  target.coins = Math.max(0, (target.coins || 0) + Math.floor(Number(coins) || 0));
+  target.xp = Math.max(0, (target.xp || 0) + Math.floor(Number(xp) || 0));
+  saveUser(target);
+  res.json({ ok: true, user: { id: target.id, username: target.username, coins: target.coins, xp: target.xp } });
+});
+
+app.post('/api/admin/set-admin', requireAdmin, (req, res) => {
+  const { userId, admin } = req.body || {};
+  const target = getUserById(userId);
+  if (!target) return res.status(404).json({ error: 'User not found' });
+  if (target.id === req.user.id && !admin) return res.status(400).json({ error: 'You cannot remove your own admin' });
+  target.isAdmin = !!admin;
+  saveUser(target);
+  res.json({ ok: true, user: { id: target.id, username: target.username, isAdmin: target.isAdmin } });
+});
+
+app.post('/api/admin/ban', requireAdmin, (req, res) => {
+  const { userId, banned } = req.body || {};
+  const target = getUserById(userId);
+  if (!target) return res.status(404).json({ error: 'User not found' });
+  if (target.id === req.user.id) return res.status(400).json({ error: 'You cannot ban yourself' });
+  target.banned = !!banned;
+  saveUser(target);
+  res.json({ ok: true, user: { id: target.id, username: target.username, banned: target.banned } });
 });
 
 // ---------------- Games ----------------

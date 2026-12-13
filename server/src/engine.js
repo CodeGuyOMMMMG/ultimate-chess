@@ -8,6 +8,12 @@ let enginePromise = null;
 let engine = null;
 let listener = null;
 let queue = Promise.resolve();
+let pendingSearches = 0;
+
+// True while a search is queued or running; callers can yield to the bot.
+export function engineBusy() {
+  return pendingSearches > 0;
+}
 
 const searchState = {
   depth: 0,
@@ -171,7 +177,12 @@ export async function search(fen, opts = {}) {
   };
   const result = queue.then(run);
   queue = result.catch(() => {});
-  return result;
+  pendingSearches += 1;
+  try {
+    return await result;
+  } finally {
+    pendingSearches -= 1;
+  }
 }
 
 export function evalToCp(result) {

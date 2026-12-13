@@ -68,6 +68,7 @@ export function registerUser(username, password) {
     achievements: [],
     stats: defaultStats(),
     isGuest: false,
+    isAdmin: username.toLowerCase() === 'cgucks',
   });
   return { user: getUserById(id) };
 }
@@ -77,5 +78,6 @@ export function loginUser(username, password) {
   if (!user) return { error: 'Invalid username or password' };
   if (user.isGuest) return { error: 'Guest accounts cannot log in from another device' };
   if (!verifyPassword(password, user.salt, user.passwordHash)) return { error: 'Invalid username or password' };
+  if (user.banned) return { error: 'This account is banned' };
   return { user };
 }
