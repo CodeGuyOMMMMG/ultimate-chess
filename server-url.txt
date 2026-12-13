@@ -1,0 +1,13 @@
+# Shared server URL
+#
+# Leave this file empty to run the game on your own computer (PLAY.cmd starts
+# a local server and opens http://localhost:3011).
+#
+# To make every copy of the game join ONE server (so you and your friends are
+# always in the same place), deploy the project once and paste the address
+# below, e.g.:
+#
+# https://ultimate-chess.onrender.com
+#
+# Then anyone who downloads the files just double-clicks PLAY.cmd and lands in
+# the same online lobby. Lines starting with # are ignored.
