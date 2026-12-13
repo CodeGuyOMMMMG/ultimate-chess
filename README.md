@@ -7,6 +7,6 @@ Open Dist-File
 
 Open Index
 
-Enter ultimate-chess-isnj.onrender.com
+Enter https://ultimate-chess-isnj.onrender.com
 
 Play as guest or create an account
