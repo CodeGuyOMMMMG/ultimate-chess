@@ -14,16 +14,21 @@ export async function playBotMove(match, { onUpdate } = {}) {
   if (!activeIsBot) return null;
   if (match.bot.thinking) return null;
   match.bot.thinking = true;
+  match.bot.thinkingSince = Date.now();
+  const dbg = process.env.BOT_DEBUG ? (...a) => console.log('[bot]', match.id.slice(0, 8), ...a) : () => {};
   try {
+    dbg('turn start', match.game.fen());
     const game = match.game;
     let analysis = null;
     if (await engineReady() && match.variant !== 'chaos') {
+      dbg('search start');
       analysis = await search(game.fen(), {
         depth: cfg.depth,
         movetime: cfg.movetime,
         multipv: 3,
         elo: cfg.elo,
       });
+      dbg('search done', analysis?.bestMove, analysis?.lines?.length);
     } else {
       // Engine unavailable: fall back to a 1-ply greedy material search.
       const candidates = match.legalMovesSafe();
@@ -48,6 +53,7 @@ export async function playBotMove(match, { onUpdate } = {}) {
       rating: cfg.rating,
       personality: cfg.personality,
     });
+    dbg('chosen', chosen?.san);
     if (!chosen) return null;
     const delay = Math.max(120, cfg.speed ?? 400);
     await new Promise((r) => setTimeout(r, delay));
@@ -56,10 +62,16 @@ export async function playBotMove(match, { onUpdate } = {}) {
       { from: chosen.from, to: chosen.to, promotion: chosen.promotion || 'q' },
       botColor
     );
+    dbg('applied', result?.ok, result?.error);
     onUpdate?.(result);
     return result;
+  } catch (err) {
+    console.error('Bot turn failed:', err);
+    return null;
   } finally {
     match.bot.thinking = false;
+    match.bot.thinkingSince = null;
+    dbg('turn end');
   }
 }
 

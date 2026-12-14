@@ -9,7 +9,7 @@ import { sound } from '../lib/sound';
 export function AdminPage() {
   const { user, showToast } = useApp();
   const navigate = useNavigate();
-  const [overview, setOverview] = useState<{ users: number; games: number; liveMatches: number; online: number } | null>(null);
+  const [overview, setOverview] = useState<{ users: number; games: number; online: number; inProgress: number; waiting: number; activeGames: { id: string; variant: string; mode: string; white: string; black: string; moves: number; startedAt: number }[] } | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -62,7 +62,8 @@ export function AdminPage() {
           {[
             { label: 'Players', value: overview?.users ?? '…', icon: Users, color: '#a78bfa' },
             { label: 'Online now', value: overview?.online ?? '…', icon: Wifi, color: '#34d399' },
-            { label: 'Live games', value: overview?.liveMatches ?? '…', icon: Swords, color: '#fbbf24' },
+            { label: 'Games in progress', value: overview?.inProgress ?? '…', icon: Swords, color: '#fbbf24' },
+            { label: 'Waiting rooms', value: overview?.waiting ?? '…', icon: Users, color: '#22d3ee' },
             { label: 'Games played', value: overview?.games ?? '…', icon: Star, color: '#f472b6' },
           ].map((s) => (
             <div key={s.label} className="card card-pad">
@@ -73,6 +74,29 @@ export function AdminPage() {
               <div style={{ fontSize: 26, fontWeight: 800, fontFamily: 'var(--font-display)', marginTop: 6 }}>{s.value}</div>
             </div>
           ))}
+        </div>
+
+        <div className="card card-pad" style={{ marginBottom: 18 }}>
+          <div className="row-between" style={{ marginBottom: 10 }}>
+            <span style={{ fontWeight: 700, fontSize: 14 }}>Games being played right now</span>
+            <button className="btn btn-sm btn-ghost" onClick={() => load(query)}>Refresh</button>
+          </div>
+          {overview?.activeGames?.length ? (
+            <div className="stack" style={{ gap: 6 }}>
+              {overview.activeGames.map((g) => (
+                <div key={g.id} className="row-between" style={{ padding: '8px 10px', borderRadius: 9, background: 'rgba(2,6,16,0.3)', border: '1px solid var(--border)', fontSize: 13 }}>
+                  <span className="truncate">{g.white} <span className="faint">vs</span> {g.black}</span>
+                  <span className="row tiny faint" style={{ gap: 8 }}>
+                    <span style={{ textTransform: 'capitalize' }}>{g.variant} · {g.mode}</span>
+                    <span className="mono">{Math.ceil(g.moves / 2)} moves</span>
+                    <span>{Math.max(1, Math.round((Date.now() - g.startedAt) / 60000))} min</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="muted small">Nobody is playing right now. (Finished and waiting games are no longer counted here.)</div>
+          )}
         </div>
 
         <div className="card" style={{ overflow: 'hidden' }}>

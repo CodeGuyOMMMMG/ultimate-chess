@@ -273,9 +273,26 @@ app.get('/api/leaderboards', (req, res) => {
 app.get('/api/admin/overview', requireAdmin, (req, res) => {
   const users = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
   const games = db.prepare('SELECT COUNT(*) AS n FROM games').get().n;
-  const liveMatches = manager.matches.size;
+  const matches = [...manager.matches.values()];
+  const inProgress = matches.filter((m) => m.startedAt && !m.result);
+  const waiting = matches.filter((m) => !m.startedAt && !m.result);
   const online = io.sockets.sockets.size;
-  res.json({ users, games, liveMatches, online });
+  res.json({
+    users,
+    games,
+    online,
+    inProgress: inProgress.length,
+    waiting: waiting.length,
+    activeGames: inProgress.map((m) => ({
+      id: m.id,
+      variant: m.variant,
+      mode: m.mode,
+      white: m.white?.username || 'open',
+      black: m.black?.username || 'open',
+      moves: m.moveLog.length,
+      startedAt: m.startedAt,
+    })),
+  });
 });
 
 app.get('/api/admin/users', requireAdmin, (req, res) => {

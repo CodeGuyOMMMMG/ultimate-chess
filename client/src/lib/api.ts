@@ -72,7 +72,7 @@ export const api = {
   game: (id: string) => request<{ game: import('../types').GameRecord }>(`/api/games/${id}`),
   analyze: (body: { pgn?: string; moves?: unknown[]; variant?: string; depth?: number }) => request<{ analysis: import('../types').GameAnalysis }>('/api/analyze', { method: 'POST', body: JSON.stringify(body) }),
   health: () => request<{ ok: boolean; engine: boolean; uptime: number }>('/api/health'),
-  adminOverview: () => request<{ users: number; games: number; liveMatches: number; online: number }>('/api/admin/overview'),
+  adminOverview: () => request<{ users: number; games: number; online: number; inProgress: number; waiting: number; activeGames: { id: string; variant: string; mode: string; white: string; black: string; moves: number; startedAt: number }[] }>('/api/admin/overview'),
   adminUsers: (q?: string) => request<{ users: AdminUser[] }>(`/api/admin/users${q ? `?q=${encodeURIComponent(q)}` : ''}`),
   adminGrant: (userId: string, coins: number, xp: number) => request<{ ok: boolean; user: { id: string; username: string; coins: number; xp: number } }>('/api/admin/grant', { method: 'POST', body: JSON.stringify({ userId, coins, xp }) }),
   adminSetAdmin: (userId: string, admin: boolean) => request<{ ok: boolean; user: { id: string; username: string; isAdmin: boolean } }>('/api/admin/set-admin', { method: 'POST', body: JSON.stringify({ userId, admin }) }),

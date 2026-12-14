@@ -114,15 +114,22 @@ export async function engineReady() {
 
 function waitForBestMove(timeoutMs = 20000) {
   return new Promise((resolve) => {
-    searchState.resolve = resolve;
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      // Only clear the slot if it is still ours: a stale timeout must never
+      // cancel a newer search.
+      if (searchState.resolve === finish) searchState.resolve = null;
+      resolve();
+    };
+    searchState.resolve = finish;
     setTimeout(() => {
-      if (searchState.resolve) {
-        searchState.resolve = null;
-        try {
-          send('stop');
-        } catch { /* engine busy */ }
-        resolve();
-      }
+      if (settled) return;
+      try {
+        send('stop');
+      } catch { /* engine busy */ }
+      finish();
     }, timeoutMs);
   });
 }

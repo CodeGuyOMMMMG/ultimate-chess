@@ -103,7 +103,7 @@ export function attachRealtime(io) {
         if (update) io.to(`user:${pid}`).emit('progress:update', update);
       }
       io.to('lobby').emit('lobby:update', manager.summaryForLobby());
-      setTimeout(() => manager.removeMatch(match), 1000 * 60 * 60);
+      setTimeout(() => manager.removeMatch(match), 1000 * 60 * 15);
     },
   });
   manager.onMatched = (match, a, b) => {
@@ -128,16 +128,67 @@ export function attachRealtime(io) {
 
   const handleBotTurn = async (match) => {
     if (!match.bot || match.result) return;
-    const move = await playBotMove(match, {
-      onUpdate: () => {
-        broadcastState(match);
-        if (match.result) manager.finish(match, match.resultReason);
-      },
-    });
-    if (!move) return;
+    try {
+      const move = await playBotMove(match, {
+        onUpdate: () => {
+          try {
+            broadcastState(match);
+          } catch (err) {
+            console.error('Failed to broadcast bot move:', err);
+          }
+          if (match.result) manager.finish(match, match.resultReason);
+        },
+      });
+      if (!move) return;
+    } catch (err) {
+      console.error('Bot turn crashed:', err);
+      return;
+    }
     setTimeout(() => handleBotTurn(match), 200);
   };
   manager.handleBotTurn = handleBotTurn;
+
+  // Watchdog: a bot turn can never hang the game. If the bot owes a move and
+  // nothing has happened for a while, the stuck state is cleared and a legal
+  // move is played so the game always continues.
+  const watchdog = setInterval(() => {
+    const now = Date.now();
+    for (const match of manager.matches.values()) {
+      if (!match.bot || match.result) continue;
+      const botTurn = match.bonusMove ? match.bonusMove === match.bot.color : match.activeColor === match.bot.color;
+      if (!botTurn) {
+        match.bot.stuckSince = null;
+        continue;
+      }
+      if (match.bot.thinking && match.bot.thinkingSince && now - match.bot.thinkingSince > 45000) {
+        console.warn('Bot watchdog: clearing a stuck search', match.id);
+        match.bot.thinking = false;
+        match.bot.thinkingSince = null;
+      }
+      if (match.bot.thinking) {
+        match.bot.stuckSince = null;
+        continue;
+      }
+      if (!match.bot.stuckSince) {
+        match.bot.stuckSince = now;
+        continue;
+      }
+      if (now - match.bot.stuckSince < 12000) continue;
+      match.bot.stuckSince = null;
+      const legal = match.legalMovesSafe();
+      if (!legal.length) continue;
+      console.warn('Bot watchdog: forcing a move', match.id, match.game.fen());
+      const choice = legal[Math.floor(Math.random() * legal.length)];
+      match.tryMove({ from: choice.from, to: choice.to, promotion: 'q' }, match.bot.color);
+      try {
+        broadcastState(match);
+      } catch (err) {
+        console.error('watchdog broadcast failed', err);
+      }
+      if (match.result) manager.finish(match, match.resultReason);
+    }
+  }, 3000);
+  watchdog.unref?.();
 
   const requireUser = (socket) => socket.data.user;
 
